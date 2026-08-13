@@ -1,0 +1,16 @@
+# Smart Attendance System — Python dependencies
+# Install with:  pip install -r requirements.txt
+
+# ── Web Dashboard ──────────────────────────────────────────────────────────────
+flask>=3.0.0
+werkzeug>=3.0.0
+
+# ── Core ───────────────────────────────────────────────────────────────────────
+opencv-python==4.10.0.84
+numpy>=1.24.0
+
+# ── Face Recognition ───────────────────────────────────────────────────────────
+# DeepFace will auto-download model weights (~100–500 MB) on first run
+deepface>=0.0.93
+tf-keras>=2.16.0          # required by newer DeepFace versions
+tensorflow>=2.13.0        # or tensorflow-cpu if no GPU

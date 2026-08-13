@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Settings — Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Settings</h2>
+    <div class="sub">Recognition & performance parameters</div>
+  </div>
+</div>
+
+<div class="two-col">
+  <div>
+    <!-- Recognition Settings -->
+    <div class="card">
+      <div class="card-title">Recognition</div>
+
+      <div class="form-group">
+        <label>Recognition Threshold (cosine distance)</label>
+        <input type="number" id="recognition_threshold"
+               value="{{ cfg.get('recognition_threshold', 0.40) }}"
+               step="0.01" min="0.10" max="0.90">
+        <p class="text-dim mt-1">Lower = stricter. Recommended: 0.30–0.50</p>
+      </div>
+
+      <div class="form-group">
+        <label>Recognition Interval (seconds)</label>
+        <input type="number" id="recognition_interval"
+               value="{{ cfg.get('recognition_interval', 2.0) }}"
+               step="0.5" min="0.5" max="10.0">
+        <p class="text-dim mt-1">Seconds between DeepFace calls per face.</p>
+      </div>
+
+      <div class="form-group">
+        <label>Smoothing Window (frames)</label>
+        <input type="number" id="smoothing_window"
+               value="{{ cfg.get('smoothing_window', 5) }}"
+               step="1" min="1" max="20">
+        <p class="text-dim mt-1">Frames majority-voted for stable labels.</p>
+      </div>
+    </div>
+
+    <!-- Attendance Settings -->
+    <div class="card mt-4">
+      <div class="card-title">Attendance Logic</div>
+
+      <div class="form-group">
+        <label>Attendance Cooldown (seconds)</label>
+        <input type="number" id="attendance_cooldown"
+               value="{{ cfg.get('attendance_cooldown', 30) }}"
+               step="5" min="5" max="3600">
+        <p class="text-dim mt-1">Min gap before re-marking the same person.</p>
+      </div>
+
+      <div class="form-group">
+        <label>Max Simultaneous Faces</label>
+        <input type="number" id="max_faces"
+               value="{{ cfg.get('max_faces', 4) }}"
+               step="1" min="1" max="10">
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <!-- Performance Settings -->
+    <div class="card">
+      <div class="card-title">Performance</div>
+
+      <div class="form-group">
+        <label>Frame Scale</label>
+        <input type="number" id="frame_scale"
+               value="{{ cfg.get('frame_scale', 0.5) }}"
+               step="0.1" min="0.2" max="1.0">
+        <p class="text-dim mt-1">0.5 = half resolution (2× faster detection).</p>
+      </div>
+
+      <div style="margin-top:8px; padding:14px; background:var(--surface2); border-radius:8px;
+                  border:1px solid var(--border)">
+        <div style="font-size:12px;font-family:var(--font-mono);color:var(--text-dim);margin-bottom:10px;letter-spacing:0.08em;text-transform:uppercase">
+          Current Model Config
+        </div>
+        <div class="flex items-center gap-2" style="margin-bottom:6px">
+          <span class="badge badge-blue">{{ cfg.get('model_name', 'Facenet512') }}</span>
+          <span class="text-dim" style="font-size:13px">recognition model</span>
+        </div>
+        <div class="flex items-center gap-2" style="margin-bottom:6px">
+          <span class="badge badge-green">{{ cfg.get('detector_backend', 'opencv') }}</span>
+          <span class="text-dim" style="font-size:13px">face detector</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="badge badge-green">{{ cfg.get('distance_metric', 'cosine') }}</span>
+          <span class="text-dim" style="font-size:13px">distance metric</span>
+        </div>
+        <p class="text-dim mt-3" style="font-size:12px">
+          Model, detector, and metric are best changed directly in <code style="color:var(--accent)">config.py</code>.
+        </p>
+      </div>
+    </div>
+
+    <!-- Save Button -->
+    <div class="card mt-4">
+      <div class="card-title">Save Changes</div>
+      <p class="text-dim" style="font-size:13px; margin-bottom:16px">
+        Changes are written to <code style="color:var(--accent)">config.py</code>.
+        Restart the engine after saving for changes to take effect.
+      </p>
+      <button class="btn btn-primary" style="width:100%" onclick="saveSettings()">
+        Save Configuration
+      </button>
+    </div>
+
+    <!-- Quick reference -->
+    <div class="card mt-4">
+      <div class="card-title">CLI Reference</div>
+      <div style="font-size:12px;font-family:var(--font-mono);color:var(--text-mid);line-height:2">
+        <div><span style="color:var(--accent)">python attendance_engine.py</span> — start system</div>
+        <div><span style="color:var(--accent)">python register_face.py --name "Alice"</span> — webcam enrol</div>
+        <div><span style="color:var(--accent)">python register_face.py --batch</span> — batch import</div>
+        <div><span style="color:var(--accent)">python register_face.py --list</span> — list people</div>
+        <div><span style="color:var(--accent)">python view_attendance.py --all</span> — print all logs</div>
+        <div><span style="color:var(--accent)">python app.py</span> — this dashboard</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function saveSettings() {
+    const payload = {
+      recognition_threshold: parseFloat(document.getElementById('recognition_threshold').value),
+      recognition_interval:  parseFloat(document.getElementById('recognition_interval').value),
+      smoothing_window:       parseInt(document.getElementById('smoothing_window').value),
+      attendance_cooldown:    parseInt(document.getElementById('attendance_cooldown').value),
+      max_faces:              parseInt(document.getElementById('max_faces').value),
+      frame_scale:            parseFloat(document.getElementById('frame_scale').value),
+    };
+    const r = await fetch('/api/config', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json();
+    toast(d.msg, d.ok);
+  }
+</script>
+{% endblock %}

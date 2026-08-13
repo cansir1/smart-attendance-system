@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Dashboard</h2>
+    <div class="sub">{{ now.strftime('%A, %d %B %Y') }}</div>
+  </div>
+  <a href="/api/export" class="btn btn-secondary">
+    ↓ Export CSV
+  </a>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Present Today</div>
+    <div class="stat-val">{{ stats.today_count }}</div>
+    <div class="stat-sub">marked this session</div>
+  </div>
+  <div class="stat-card blue">
+    <div class="stat-label">Registered</div>
+    <div class="stat-val">{{ stats.unique_people }}</div>
+    <div class="stat-sub">people in gallery</div>
+  </div>
+  <div class="stat-card yellow">
+    <div class="stat-label">Total Logs</div>
+    <div class="stat-val">{{ stats.total_records }}</div>
+    <div class="stat-sub">all-time records</div>
+  </div>
+  <div class="stat-card red">
+    <div class="stat-label">Days Tracked</div>
+    <div class="stat-val">{{ stats.total_days }}</div>
+    <div class="stat-sub">attendance days</div>
+  </div>
+</div>
+
+<div class="two-col">
+  <!-- Today's Attendance -->
+  <div class="card">
+    <div class="card-title">Today's Attendance</div>
+    {% if today %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Time</th>
+            <th>Confidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in today %}
+          <tr>
+            <td>
+              <span style="font-weight:500">{{ r.Name }}</span>
+            </td>
+            <td class="text-mono" style="color:var(--text-dim); font-size:13px">{{ r.Time }}</td>
+            <td>
+              <span class="badge badge-green">{{ r['Confidence%'] }}%</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="es-icon">◷</div>
+      <p>No attendance marked yet today.</p>
+      <p class="text-dim mt-2">Start the engine to begin tracking.</p>
+    </div>
+    {% endif %}
+    <div class="mt-3">
+      <a href="{{ url_for('attendance') }}" class="btn btn-secondary btn-sm">View all →</a>
+    </div>
+  </div>
+
+  <!-- Top Attendees + Registered -->
+  <div>
+    <div class="card">
+      <div class="card-title">Top Attendees</div>
+      {% if stats.top_attendees %}
+        {% for name, count in stats.top_attendees %}
+        <div class="flex items-center gap-2" style="margin-bottom:12px">
+          <div style="width:32px;height:32px;border-radius:50%;background:var(--surface2);
+                      display:flex;align-items:center;justify-content:center;
+                      font-size:14px;font-weight:600;color:var(--accent);
+                      flex-shrink:0">
+            {{ name[0].upper() }}
+          </div>
+          <div style="flex:1">
+            <div style="font-size:14px;font-weight:500">{{ name }}</div>
+            <div style="font-size:12px;color:var(--text-dim)">{{ count }} session{{ 's' if count != 1 }}</div>
+          </div>
+          <span class="badge badge-blue">{{ count }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="text-dim">No records yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-title">Registered People ({{ people|length }})</div>
+      {% if people %}
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        {% for p in people %}
+        <div style="display:flex;align-items:center;gap:8px;
+                    background:var(--surface2);border:1px solid var(--border);
+                    border-radius:24px;padding:5px 12px 5px 5px">
+          <div style="width:26px;height:26px;border-radius:50%;
+                      background:var(--accent-dim);border:1px solid var(--accent2);
+                      display:flex;align-items:center;justify-content:center;
+                      font-size:12px;font-weight:700;color:var(--accent)">
+            {{ p.name[0].upper() }}
+          </div>
+          <span style="font-size:13px;font-weight:500">{{ p.name }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+        <p class="text-dim">No people registered yet.</p>
+        <a href="{{ url_for('people') }}" class="btn btn-primary btn-sm mt-3">+ Register someone</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Auto-refresh today's attendance table every 15s
+  setInterval(async () => {
+    const rows = await (await fetch('/api/today')).json();
+    // soft reload if count changed
+    const tbl = document.querySelector('tbody');
+    if (tbl && rows.length !== tbl.querySelectorAll('tr').length) {
+      location.reload();
+    }
+  }, 15000);
+</script>
+{% endblock %}

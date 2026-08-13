@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}People — Smart Attendance{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>People</h2>
+    <div class="sub">{{ people|length }} registered in gallery</div>
+  </div>
+  <button class="btn btn-primary" onclick="openModal()">+ Register Person</button>
+</div>
+
+<!-- People Grid -->
+{% if people %}
+<div class="people-grid">
+  {% for p in people %}
+  <div class="person-card">
+    <div class="avatar">
+      {% if p.thumb %}
+      <img src="/faces/{{ p.name }}/{{ p.thumb }}" alt="{{ p.name }}"
+           onerror="this.style.display='none';this.parentElement.textContent='👤'">
+      {% else %}
+      👤
+      {% endif %}
+    </div>
+    <div class="person-info">
+      <div class="person-name">{{ p.name }}</div>
+      <div class="person-meta">{{ p.count }} image{{ 's' if p.count != 1 }}</div>
+    </div>
+    <div class="person-actions">
+      <button class="btn btn-danger btn-sm" onclick="removePerson('{{ p.name }}')">
+        Remove
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <div class="es-icon">◉</div>
+    <p>No people registered yet.</p>
+    <p class="text-dim mt-2">Register someone to start tracking attendance.</p>
+    <button class="btn btn-primary mt-4" onclick="openModal()">+ Register First Person</button>
+  </div>
+</div>
+{% endif %}
+
+<!-- Register Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <h3>Register New Person</h3>
+
+    <div class="form-group">
+      <label>Full Name</label>
+      <input type="text" id="regName" placeholder="e.g. Alice Johnson" autocomplete="off">
+    </div>
+
+    <div class="form-group">
+      <label>Face Images</label>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <div class="dz-icon">⬆</div>
+        <div class="dz-text">Drop images here or click to browse</div>
+        <div class="dz-hint">JPG · PNG · WEBP — 3 to 5 photos recommended</div>
+      </div>
+      <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.bmp,.webp"
+             style="display:none" onchange="onFilePick(this.files)">
+    </div>
+
+    <div id="filePreview" style="display:none; margin-bottom:16px">
+      <div class="flex gap-2" id="thumbRow" style="flex-wrap:wrap"></div>
+      <div class="text-dim mt-2" id="fileCount"></div>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%" onclick="submitRegister()">
+      Register
+    </button>
+
+    <div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px">
+      <p class="text-dim" style="font-size:13px;margin-bottom:8px">
+        Or use the <strong>batch import</strong> workflow via CLI:
+      </p>
+      <pre style="background:var(--surface2);border:1px solid var(--border);
+                  border-radius:8px;padding:12px;font-size:12px;color:var(--text-mid);
+                  overflow-x:auto">python register_face.py --batch registered_faces/</pre>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let chosenFiles = [];
+
+  function openModal()  { document.getElementById('modalBackdrop').classList.add('open'); }
+  function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+
+  // Close on backdrop click
+  document.getElementById('modalBackdrop').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  // Drag-and-drop
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault(); dz.classList.remove('drag-over');
+    onFilePick(e.dataTransfer.files);
+  });
+
+  function onFilePick(files) {
+    chosenFiles = Array.from(files);
+    const row = document.getElementById('thumbRow');
+    row.innerHTML = '';
+    chosenFiles.forEach(f => {
+      const url = URL.createObjectURL(f);
+      const img = document.createElement('img');
+      img.src = url; img.style.cssText =
+        'width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border2)';
+      row.appendChild(img);
+    });
+    document.getElementById('fileCount').textContent =
+      `${chosenFiles.length} file(s) selected`;
+    document.getElementById('filePreview').style.display = 'block';
+  }
+
+  async function submitRegister() {
+    const name = document.getElementById('regName').value.trim();
+    if (!name) { toast('Enter a name', false); return; }
+    if (!chosenFiles.length) { toast('Add at least one image', false); return; }
+
+    const fd = new FormData();
+    fd.append('name', name);
+    chosenFiles.forEach(f => fd.append('images', f));
+
+    const r = await fetch('/api/register', { method: 'POST', body: fd });
+    const d = await r.json();
+    toast(d.msg, d.ok);
+    if (d.ok) setTimeout(() => location.reload(), 800);
+  }
+
+  async function removePerson(name) {
+    if (!confirm(`Remove "${name}" from the gallery? This cannot be undone.`)) return;
+    const r = await fetch(`/api/remove/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    const d = await r.json();
+    toast(d.msg, d.ok);
+    if (d.ok) setTimeout(() => location.reload(), 600);
+  }
+</script>
+{% endblock %}
